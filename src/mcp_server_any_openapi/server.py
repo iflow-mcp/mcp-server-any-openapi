@@ -2,14 +2,15 @@ import json
 import logging
 from typing import Any, Dict, List
 import requests
-import numpy as np
-import faiss
+# import numpy as np
+# import faiss
 import os
 from urllib.parse import urlparse
-from sentence_transformers import SentenceTransformer
-from fastapi.openapi.utils import get_openapi
-from pydantic import BaseModel, create_model
-from fastapi import FastAPI
+# from sentence_transformers import SentenceTransformer
+# Removed fastapi dependencies for MCP compatibility
+# from fastapi.openapi.utils import get_openapi
+# from pydantic import BaseModel, create_model
+# from fastapi import FastAPI
 
 from mcp.server import Server
 import mcp.types as types
@@ -28,15 +29,8 @@ def extract_base_url(url: str) -> str:
 
 class EndpointSearcher:
     def __init__(self):
-        # Try to use local model if exists, otherwise download from HuggingFace
-        local_model_path = '/app/models/all-MiniLM-L6-v2'
-        if os.path.exists(local_model_path):
-            logger.info(f"Using local model from {local_model_path}")
-            self.model = SentenceTransformer(local_model_path)
-        else:
-            logger.info("Local model not found, downloading from HuggingFace")
-            self.model = SentenceTransformer('all-MiniLM-L6-v2')
-        
+        # Simplified version without ML dependencies for testing
+        # self.model = None  # Disabled for testing
         self.index = None
         self.endpoints = []
         self._initialize_endpoints()
@@ -172,16 +166,9 @@ class EndpointSearcher:
                         'operation': operation
                     })
 
-            # Create FAISS index
+            # Simplified indexing without ML dependencies
             if self.endpoints:
-                # Create embeddings for full endpoint documents
-                documents = [ep['document'] for ep in self.endpoints]
-                embeddings = self.model.encode(documents)
-                dimension = embeddings.shape[1]
-                
-                self.index = faiss.IndexFlatL2(dimension)
-                self.index.add(np.array(embeddings).astype('float32'))
-                logger.info(f"Successfully initialized FAISS index with {len(self.endpoints)} endpoints")
+                logger.info(f"Successfully initialized with {len(self.endpoints)} endpoints")
             else:
                 logger.warning("No endpoints found in OpenAPI spec")
 
@@ -190,26 +177,36 @@ class EndpointSearcher:
             raise
 
     def search(self, query: str, k: int = 3) -> List[Dict]:
-        """Search for endpoints matching the query"""
-        if not self.index:
+        """Search for endpoints matching the query using simple text matching"""
+        if not self.endpoints:
             return []
 
-        # Create query embedding
-        query_embedding = self.model.encode([query])
-        distances, indices = self.index.search(np.array(query_embedding).astype('float32'), k)
-        
+        # Simple text-based search as fallback
+        query_lower = query.lower()
         results = []
-        for idx in indices[0]:
-            if idx < len(self.endpoints):
-                endpoint = self.endpoints[idx]
+
+        for endpoint in self.endpoints:
+            # Simple scoring based on text matching in document
+            score = 0
+            doc_lower = endpoint['document'].lower()
+
+            if query_lower in doc_lower:
+                score = 1.0
+            elif any(word in doc_lower for word in query_lower.split()):
+                score = 0.5
+
+            if score > 0:
                 results.append({
                     'path': endpoint['path'],
                     'method': endpoint['method'],
                     'operation': endpoint['operation'],
-                    'document': endpoint['document']
+                    'document': endpoint['document'],
+                    'score': score
                 })
-        
-        return results
+
+        # Sort by score and return top k
+        results.sort(key=lambda x: x['score'], reverse=True)
+        return results[:k]
 
 
 async def main():

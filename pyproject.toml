@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "mcp-server-any-openapi"
+name = "iflow-mcp_mcp-server-any-openapi"
 version = "0.1.0"
 description = "MCP server for Any OpenAPI resources"
 authors = [
